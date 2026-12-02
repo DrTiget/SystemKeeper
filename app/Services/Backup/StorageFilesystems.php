@@ -3,12 +3,18 @@
 namespace App\Services\Backup;
 
 use App\Models\BackupStorage;
+use App\Services\Storage\BackupS3Client;
 use App\Services\Storage\YandexDiskAdapter;
 use App\Services\Storage\YandexDiskClient;
+use Aws\S3\S3Client;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\AwsS3V3\AwsS3V3Adapter as S3Adapter;
+use League\Flysystem\AwsS3V3\PortableVisibilityConverter;
 use League\Flysystem\Filesystem as Flysystem;
+use League\Flysystem\Visibility;
 
 /**
  * Файловая система хранилища бекапов: локальный диск `backups`, бакет S3 или папка на Яндекс Диске.
@@ -31,17 +37,41 @@ class StorageFilesystems
             return new FilesystemAdapter(new Flysystem($adapter, $config), $adapter, $config);
         }
 
-        return Storage::build([
-            'driver' => 's3',
-            'key' => $s['key'] ?? '',
-            'secret' => $s['secret'] ?? '',
-            'region' => ($s['region'] ?? '') ?: 'us-east-1',
-            'bucket' => $s['bucket'] ?? '',
-            'endpoint' => ($s['endpoint'] ?? '') ?: null,
-            'use_path_style_endpoint' => (bool) ($s['path_style'] ?? false),
-            'root' => trim((string) ($s['prefix'] ?? ''), '/'),
+        return $this->s3($storage);
+    }
+
+    public function s3(BackupStorage $storage): AwsS3V3Adapter
+    {
+        $settings = $storage->settings ?? [];
+        $config = [
+            'bucket' => $settings['bucket'] ?? '',
+            'root' => trim((string) ($settings['prefix'] ?? ''), '/'),
             'throw' => true,
             'report' => false,
+        ];
+
+        $client = $this->s3Client($settings);
+        $adapter = new S3Adapter($client, $config['bucket'], $config['root'], new PortableVisibilityConverter(Visibility::PUBLIC), streamReads: false);
+
+        $flysystem = new Flysystem($adapter, [
+            'retain_visibility' => ! str_contains($settings['endpoint'] ?? '', 'r2.cloudflarestorage.com'),
         ]);
+
+        return new AwsS3V3Adapter($flysystem, $adapter, $config, $client);
+    }
+
+    protected function s3Client(array $settings): S3Client
+    {
+        $config = [
+            'version' => 'latest',
+            'region' => ($settings['region'] ?? '') ?: 'us-east-1',
+            'endpoint' => ($settings['endpoint'] ?? '') ?: null,
+            'use_path_style_endpoint' => (bool) ($settings['path_style'] ?? false),
+        ];
+        if (! empty($settings['key']) && ! empty($settings['secret'])) {
+            $config['credentials'] = ['key' => $settings['key'], 'secret' => $settings['secret']];
+        }
+
+        return new BackupS3Client($config);
     }
 }

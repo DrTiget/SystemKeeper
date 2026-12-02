@@ -249,7 +249,7 @@ class ServerMetricsTest extends TestCase
 
     public function test_history_averages_long_periods_into_buckets(): void
     {
-        $this->travelTo(now()->startOfDay()->addHours(12));
+        $this->travelTo(Carbon::parse('2026-01-01 12:00:00', 'UTC'));
         $server = Server::factory()->create();
         // 24h: интервал усреднения 5 минут. Три точки в одном, одна в другом
         $base = now()->subHours(2)->startOfHour();

@@ -17,3 +17,4 @@ Schedule::command('metrics:prune')->dailyAt('03:45');
 Schedule::command('alerts:evaluate')->everyMinute()->withoutOverlapping();
 Schedule::command('alerts:prune')->dailyAt('04:00');
 Schedule::command('audit:prune')->dailyAt('04:15');
+Schedule::command('storage:abort-stale-uploads')->dailyAt('04:30')->withoutOverlapping();
