@@ -19,7 +19,7 @@ interface SshConnectorInterface
      * @throws HostFingerprintChangedException
      * @throws SshConnectionException
      */
-    public function exec(Server $server, string $command, ?int $timeout = null, ?string $stdin = null): array;
+    public function exec(Server $server, string $command, ?int $timeout = null, #[\SensitiveParameter] ?string $stdin = null): array;
 
     /**
      * Выполняет команду, отдавая stdout частями в $onOutput — для больших потоков (архивы, дампы),
@@ -31,5 +31,5 @@ interface SshConnectorInterface
      * @throws HostFingerprintChangedException
      * @throws SshConnectionException
      */
-    public function stream(Server $server, string $command, callable $onOutput, ?int $timeout = null, ?string $stdin = null): array;
+    public function stream(Server $server, string $command, callable $onOutput, ?int $timeout = null, #[\SensitiveParameter] ?string $stdin = null): array;
 }

@@ -14,7 +14,7 @@ use Throwable;
 
 class SshConnector implements SshConnectorInterface
 {
-    public function exec(Server $server, string $command, ?int $timeout = null, ?string $stdin = null): array
+    public function exec(Server $server, string $command, ?int $timeout = null, #[\SensitiveParameter] ?string $stdin = null): array
     {
         $ssh = $this->connect($server);
         $ssh->setTimeout($timeout ?? (int) config('ssh.exec_timeout'));
@@ -40,7 +40,7 @@ class SshConnector implements SshConnectorInterface
         ];
     }
 
-    public function stream(Server $server, string $command, callable $onOutput, ?int $timeout = null, ?string $stdin = null): array
+    public function stream(Server $server, string $command, callable $onOutput, ?int $timeout = null, #[\SensitiveParameter] ?string $stdin = null): array
     {
         $ssh = $this->connect($server);
         $limit = $timeout ?? (int) config('ssh.exec_timeout');
@@ -114,7 +114,7 @@ class SshConnector implements SshConnectorInterface
     }
 
     /** Запускает команду без ожидания, пишет в её stdin и читает stdout до закрытия канала. */
-    private function execWithStdin(SSH2 $ssh, string $command, string $stdin): string
+    private function execWithStdin(SSH2 $ssh, string $command, #[\SensitiveParameter] string $stdin): string
     {
         $ssh->exec($command, false);
         $ssh->write($stdin, SSH2::CHANNEL_EXEC);
