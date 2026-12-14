@@ -414,7 +414,7 @@ class AlertEngineTest extends TestCase
     public function test_targets_of_other_type_leave_kind_without_objects(): void
     {
         $server = $this->server(['cpu' => 97.0]);
-        $db = DatabaseConnection::factory()->create();
+        $db = DatabaseConnection::factory()->create(['backup_enabled' => true]);
         // backup_failed для сервера и базы: выбрана только база — сервер не проверяется
         $this->rule(['kind' => 'backup_failed', 'threshold' => null, 'targets' => [['type' => 'database', 'id' => $db->id]]]);
         $this->failedBackup($server);
@@ -543,7 +543,7 @@ class AlertEngineTest extends TestCase
     public function test_backup_failed_follows_the_latest_finished_backup(): void
     {
         $server = Server::factory()->create(['name' => 'web-1']);
-        $db = DatabaseConnection::factory()->create(['name' => 'shop']);
+        $db = DatabaseConnection::factory()->create(['name' => 'shop', 'backup_enabled' => true]);
         $healthy = Server::factory()->create();
         $this->backup($server, Backup::SUCCESS);
         $this->failedBackup($server);
@@ -564,6 +564,23 @@ class AlertEngineTest extends TestCase
         $this->backup($server, Backup::SUCCESS);
         $this->run_();
         $this->assertSame([Alert::FIRING, Alert::RESOLVED], [Alert::where('object_type', 'database')->value('status'), Alert::where('object_type', 'server')->value('status')]);
+    }
+
+    public function test_backup_failed_skips_scheduled_failures_of_disabled_sources(): void
+    {
+        $off = Server::factory()->create(['name' => 'off']);
+        $off->backupSettings()->create(['enabled' => false, 'paths' => [], 'excludes' => [], 'pre_command_timeout' => 300, 'schedule' => '0 3 * * *', 'keep_count' => 7]);
+        $offDb = DatabaseConnection::factory()->create(['backup_enabled' => false]);
+        $manual = DatabaseConnection::factory()->create(['name' => 'manual', 'backup_enabled' => false]);
+        $this->failedBackup($off);
+        $this->failedBackup($offDb);
+        // ручной запуск упал — об этом сообщаем, даже если расписание выключено
+        $this->failedBackup($manual)->update(['trigger' => Backup::TRIGGER_MANUAL]);
+        $this->rule(['kind' => 'backup_failed', 'threshold' => null]);
+
+        $this->run_();
+
+        $this->assertSame([['database', $manual->id]], Alert::get()->map(fn ($a) => [$a->object_type, $a->object_id])->all());
     }
 
     public function test_backup_missing_only_for_sources_with_backup_enabled(): void

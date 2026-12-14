@@ -251,10 +251,15 @@ class ConditionEvaluator
         return Backup::query()->whereIn('id', $latest)->get()->keyBy('source_id');
     }
 
-    /** Последний завершённый бекап не удался. @return array{0: bool|null, 1: string} */
+    /** Последний завершённый бекап не удался (кроме бекапа по расписанию у источника с выключенным бекапом). @return array{0: bool|null, 1: string} */
     private function backupFailed(Server|DatabaseConnection $source, ?Backup $latest): array
     {
         if (! $latest || $latest->status !== Backup::FAILED) {
+            return [false, ''];
+        }
+        // Бекап по расписанию у источника, где бекап потом выключили, больше не повторится — не алертим
+        $disabled = $source instanceof Server ? $source->backupSettings?->enabled === false : ! $source->backup_enabled;
+        if ($disabled && $latest->trigger === Backup::TRIGGER_SCHEDULE) {
             return [false, ''];
         }
         $kind = $source instanceof Server ? 'сервера' : 'базы';
